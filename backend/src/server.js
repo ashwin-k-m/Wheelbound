@@ -6,7 +6,7 @@ import mongoose from "mongoose";
 import { Character, GenerationSession, Wheel } from "./models.js";
 import { wheels } from "./wheelConfig.js";
 import { conditionalWheels } from "./conditionalConfig.js";
-import { performSpin } from "./spinEngine.js";
+import { performSpin, previewNextWheel } from "./spinEngine.js";
 import { calculateRarity, calculatePower } from "./scoring.js";
 import crypto from "node:crypto";
 
@@ -32,12 +32,18 @@ app.get("/api/sessions/:id", asyncRoute(async (req, res) => {
   res.json(session);
 }));
 
+app.get("/api/sessions/:id/next-wheel", asyncRoute(async (req, res) => {
+  const session = await GenerationSession.findById(req.params.id);
+  if (!session) return res.status(404).json({ error: "Session not found" });
+  res.json(session.status === "completed" ? null : await previewNextWheel(session));
+}));
+
 app.post("/api/sessions/:id/spin", asyncRoute(async (req, res) => {
   const session = await GenerationSession.findById(req.params.id);
   if (!session) return res.status(404).json({ error: "Session not found" });
   if (session.status === "completed") return res.status(409).json({ error: "Session already completed" });
   const result = await performSpin(session);
-  if (!result) {
+  if (!result || !(await previewNextWheel(session))) {
     session.status = "completed";
   }
   await session.save();
@@ -114,7 +120,7 @@ app.post("/api/characters", asyncRoute(async (req, res) => {
 
 function buildProfile(session) {
   const r = session.generatedResults;
-  const subrace = r.elementType || r.devilEmotion || r.vampireType || r.werewolfType || r.dragonType || r.subrace || null;
+  const subrace = r.elfType || r.elementType || r.devilEmotion || r.vampireType || r.werewolfType || r.dragonType || r.subrace || null;
   const powers = session.completedSpins.filter(spin => spin.wheelId === "extraPower").map(spin => spin.result);
   const mastery = session.completedSpins.filter(spin => spin.wheelId === "powerMastery").map(spin => spin.result);
   const archetypeSubtype = r.mageRank || r.ninjaRank || r.gladiatorType || r.weaverType || r.royalty || r.god || r.mount || r.armor || null;
@@ -191,7 +197,9 @@ app.delete("/api/characters/:id", asyncRoute(async (req, res) => {
 
 app.get("/api/wheels", asyncRoute(async (req, res) => {
   const stored = await Wheel.find().sort({ wheelId: 1 }).lean();
-  res.json(stored.length ? stored : [...wheels, ...conditionalWheels]);
+  const storedIds = new Set(stored.map(wheel => wheel.wheelId));
+  const missingDefaults = [...wheels, ...conditionalWheels].filter(wheel => !storedIds.has(wheel.wheelId));
+  res.json([...stored, ...missingDefaults]);
 }));
 
 app.get("/api/wheels/:id", asyncRoute(async (req, res) => {

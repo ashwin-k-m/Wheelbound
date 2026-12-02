@@ -2,22 +2,49 @@ import crypto from "node:crypto";
 import { wheels, primaryWheelIds } from "./wheelConfig.js";
 import { conditionalWheels } from "./conditionalConfig.js";
 import { Wheel } from "./models.js";
+import { getAdjustedWheelOptions, getRacialInfluence } from "./raceProbabilities.js";
+
+const raceSubtypeWheelByRace = {
+  Elf: "elfType",
+  Dragonborn: "dragonType",
+  Elemental: "elementType",
+  Devil: "devilEmotion",
+  Vampire: "vampireType",
+  Werewolf: "werewolfType"
+};
+
+export function ensureRaceSubtypeWheel(session, race) {
+  const wheelId = raceSubtypeWheelByRace[race];
+  if (!wheelId || session.pendingWheels.some(item => item.wheelId === wheelId)) return;
+  session.pendingWheels.unshift({
+    wheelId,
+    required: true,
+    spinType: "conditional",
+    reason: `${race} racial subtype`
+  });
+}
 
 export function weightedSpin(options, equal = false) {
   const enabled = (options || []).filter(item => item.enabled !== false);
   if (!enabled.length) throw new Error("Wheel has no enabled options");
-  options = enabled;
   if (equal) {
-    const index = crypto.randomInt(options.length);
-    return options[index];
+    return enabled[crypto.randomInt(enabled.length)];
   }
-  const total = options.reduce((sum, item) => sum + Math.max(0, Number(item.weight) || 0), 0);
-  let roll = crypto.randomInt(Math.max(1, total));
-  for (const item of options) {
-    roll -= Math.max(0, Number(item.weight) || 0);
-    if (roll < 0) return item;
+  const weights = enabled.map(item => {
+    const weight = Number(item.weight);
+    return Number.isFinite(weight) ? Math.max(0, weight) : 0;
+  });
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  if (!total) return enabled[crypto.randomInt(enabled.length)];
+  const integerWeights = weights.every(Number.isSafeInteger);
+  let roll = integerWeights && total < 2 ** 48
+    ? crypto.randomInt(total)
+    : (crypto.randomInt(0x100000000) / 0x100000000) * total;
+  for (let index = 0; index < enabled.length; index++) {
+    roll -= weights[index];
+    if (roll < 0) return enabled[index];
   }
-  return options[0];
+  return enabled[enabled.length - 1];
 }
 
 export async function getWheel(wheelId) {
@@ -49,6 +76,28 @@ export async function getNextWheel(session) {
   return null;
 }
 
+export async function previewNextWheel(session) {
+  const previewSession = {
+    pendingWheels: [...(session.pendingWheels || [])],
+    completedSpins: [...(session.completedSpins || [])],
+    generatedResults: { ...(session.generatedResults || {}) }
+  };
+  while (true) {
+    const next = await getNextWheel(previewSession);
+    if (!next) return null;
+    const wheel = await getWheel(next.wheelId);
+    if (wheel) {
+      return {
+        wheelId: wheel.wheelId,
+        name: wheel.name,
+        options: getAdjustedWheelOptions(wheel, previewSession),
+        racialInfluence: getRacialInfluence(previewSession)
+      };
+    }
+    previewSession.completedSpins.push({ wheelId: next.wheelId });
+  }
+}
+
 export async function performSpin(session) {
   let next = await getNextWheel(session);
   if (!next) return null;
@@ -57,17 +106,18 @@ export async function performSpin(session) {
     session.completedSpins.push({ wheelId: next.wheelId, name: next.wheelId, result: "Skipped", skipped: true });
     return performSpin(session);
   }
-  let selected = weightedSpin(wheel.options, wheel.configuration?.equalProbability);
-  const enabledOptions = wheel.options.filter(item => item.enabled !== false);
-  const totalWeight = enabledOptions.reduce((sum, item) => sum + Math.max(0, Number(item.weight) || 0), 0);
-  const selectedIndex = enabledOptions.findIndex(item => item.name === selected.name);
-  const probability = totalWeight ? ((Number(selected.weight) || 0) / totalWeight) * 100 : 0;
+  const probabilityDistribution = getAdjustedWheelOptions(wheel, session);
+  const racialInfluence = getRacialInfluence(session);
+  const selected = weightedSpin(probabilityDistribution);
+  const totalWeight = probabilityDistribution.reduce((sum, item) => sum + item.weight, 0);
+  const selectedIndex = probabilityDistribution.indexOf(selected);
+  const probability = selected.probability;
   const rngValue = crypto.randomBytes(8).toString("hex");
   let selectedWeightStart = 0;
   for (let i = 0; i < selectedIndex; i++) {
-    selectedWeightStart += Math.max(0, Number(enabledOptions[i].weight) || 0);
+    selectedWeightStart += probabilityDistribution[i].weight;
   }
-  const selectedWeight = Math.max(0, Number(selected.weight) || 0);
+  const selectedWeight = selected.weight;
   const segmentIndex = selectedIndex;
   const segmentStartAngle = totalWeight ? (selectedWeightStart / totalWeight) * 360 : 0;
   const segmentSizeAngle = totalWeight ? (selectedWeight / totalWeight) * 360 : 360;
@@ -92,8 +142,12 @@ export async function performSpin(session) {
     selectedOptionId: selected.id || "",
     option: selected,
     weight: Number(selected.weight) || 0,
+    baseWeight: selected.baseWeight,
+    racialMultiplier: selected.racialMultiplier,
     totalWheelWeight: totalWeight,
     probability,
+    probabilityDistribution: probabilityDistribution.map(item => ({ ...item })),
+    racialInfluence,
     rngValue,
     timestamp: new Date().toISOString(),
     spinType: next.spinType || (next.required ? "primary" : "conditional"),
@@ -102,6 +156,7 @@ export async function performSpin(session) {
   });
   session.generatedResults[next.wheelId] = selected.name;
   addTriggeredWheels(session, selected, next.wheelId);
+  if (next.wheelId === "race") ensureRaceSubtypeWheel(session, selected.name);
 
   if (next.wheelId === "extraPower") {
     const count = Number(session.generatedResults.extraPowerCount || 0) + 1;
@@ -111,10 +166,6 @@ export async function performSpin(session) {
   }
 
   if (next.wheelId === "race") session.generatedResults.race = selected.name;
-  if (next.wheelId === "race") {
-    const subtypeWheel = ["Elemental","Devil","Vampire","Werewolf","Dragonborn"].includes(selected.name);
-    if (subtypeWheel) session.generatedResults.subrace = session.generatedResults[selected.name] || null;
-  }
   if (next.wheelId === "alignment") session.generatedResults.role = selected.name;
   if (next.wheelId === "weapon") session.generatedResults.weapon = selected.name;
 
@@ -138,7 +189,9 @@ export async function performSpin(session) {
     wheelConfigurationSnapshot: {
       wheelId: wheel.wheelId,
       name: wheel.name,
-      options: enabledOptions.map(item => ({ ...item, probability: totalWeight ? ((Number(item.weight) || 0) / totalWeight) * 100 : 0 }))
-    }
+      options: probabilityDistribution.map(item => ({ ...item })),
+      racialInfluence
+    },
+    racialInfluence
   };
 }

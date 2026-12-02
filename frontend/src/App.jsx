@@ -41,13 +41,16 @@ function Home() {
   </motion.section><div className="orb-wrap"><motion.div className="orb" initial={{scale:.8,opacity:0}} animate={{scale:1,opacity:1}} transition={{duration:.8}}/></div></div>;
 }
 
-function WheelVisual({ options, rotation, name, busy, disabled, onSpin, selectedName, animationDuration }) {
+function WheelVisual({ options, rotation, name, busy, disabled, onSpin, selectedName, animationDuration, probabilityNotice }) {
   const prefersReducedMotion=useReducedMotion();
   const [isScrollingOptions,setIsScrollingOptions]=useState(false);
   const optionsListRef=React.useRef(null);
   const scrollIdleTimerRef=React.useRef(null);
   const enabled=(options||[]).filter(option=>option.enabled!==false);
-  const total=enabled.reduce((sum,option)=>sum+Math.max(0,Number(option.weight)||0),0)||enabled.length;
+  const configuredTotal=enabled.reduce((sum,option)=>sum+Math.max(0,Number(option.weight)||0),0);
+  const useEqualWeights=!Number.isFinite(configuredTotal)||configuredTotal<=0;
+  const total=useEqualWeights?enabled.length:configuredTotal;
+  const weightFor=option=>useEqualWeights?1:Math.max(0,Number(option.weight)||0);
   let cursor=0;
   const palette=["#38264a","#6d5026","#294050","#542934","#32513e","#614c78","#7a3d3a","#3f5570"];
   const shortLabel=(label)=>{
@@ -57,7 +60,7 @@ function WheelVisual({ options, rotation, name, busy, disabled, onSpin, selected
     return label.length>11?`${label.slice(0,9)}…`:label;
   };
   const segments=enabled.map((option,index)=>{
-    const weight=total===enabled.length&&enabled.every(item=>item.weight==null)?1:Math.max(0,Number(option.weight)||0);
+    const weight=weightFor(option);
     const angle=360*weight/total;
     const start=cursor;cursor+=angle;
     const mid=start+angle/2;
@@ -91,7 +94,7 @@ function WheelVisual({ options, rotation, name, busy, disabled, onSpin, selected
   },[selectedName,prefersReducedMotion]);
   return <div className="wheel-visual"><div className="wheel-heading"><h2 id="active-wheel-heading">{name}</h2><small aria-live="polite">{enabled.length} options</small></div><div className={`wheel${busy?" is-spinning":""}`} role="group" aria-label={`${name} wheel. Use the Spin button to start.`} aria-describedby="wheel-instructions" aria-busy={busy}><div className="pointer" aria-hidden="true"/><svg className="wheel-segments-svg" viewBox="0 0 480 480" style={{transform:`rotate(${rotation}deg)`,transitionDuration:`${prefersReducedMotion?1:animationDuration}ms`}} role="img" aria-label={`${name} wheel with ${enabled.length} options`}>
     {segments.map((segment,index)=><g className={selectedName===segment.option.name?"wheel-segment-winner":undefined} key={segment.option.id||segment.option.name||index}><title>{segment.option.name}</title><path d={segment.path} fill={palette[index%palette.length]} stroke="rgba(218,188,124,.55)" strokeWidth="1.5"/><text className={`wheel-segment-label${selectedName===segment.option.name?" winner-label":""}`} x={240+segment.tx} y={240+segment.ty} fill={selectedName===segment.option.name?"#fff5c7":"#f2e9cf"} fontSize={enabled.length>24?9:enabled.length>16?10:enabled.length>10?11:13} textAnchor="middle" dominantBaseline="middle" transform={`rotate(${segment.mid+90} ${240+segment.tx} ${240+segment.ty})`}>{shortLabel(segment.option.name)}</text></g>)}
-  </svg><button className="wheel-center" type="button" onClick={()=>onSpin()} disabled={disabled} aria-label={busy?`${name} wheel is spinning`:disabled?`${name} wheel generation is complete`:`Spin ${name} wheel`}>{busy?"...":"SPIN"}</button></div><p className="wheel-hint" id="wheel-instructions">Use the Spin button to play. Scroll the option list to browse; the selected result will scroll into view.</p><section className="wheel-legend" aria-labelledby="wheel-options-heading"><h3 id="wheel-options-heading">Wheel options</h3><ol ref={optionsListRef} onScroll={handleOptionsScroll} className={`wheel-option-list${isScrollingOptions?" is-scrolling":""}`} aria-label={`${name} options`} tabIndex={0}>{enabled.map((option,index)=><motion.li className={selectedName===option.name?"selected-option":""} key={option.id||option.name} initial={prefersReducedMotion?false:{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={prefersReducedMotion?{duration:0}:{delay:Math.min(index*.014,.28),duration:.24}}><i aria-hidden="true">{String(index+1).padStart(2,"0")}</i>{option.name}</motion.li>)}</ol></section></div>;
+  </svg><button className="wheel-center" type="button" onClick={()=>onSpin()} disabled={disabled} aria-label={busy?`${name} wheel is spinning`:disabled?`${name} wheel generation is complete`:`Spin ${name} wheel`}>{busy?"...":"SPIN"}</button></div><p className="wheel-hint" id="wheel-instructions">Use the Spin button to play. Scroll the option list to browse; the selected result will scroll into view.</p><section className="wheel-legend" aria-labelledby="wheel-options-heading"><h3 id="wheel-options-heading">Wheel options</h3>{probabilityNotice&&<p className="racial-influence" role="status">{probabilityNotice}</p>}<ol ref={optionsListRef} onScroll={handleOptionsScroll} className={`wheel-option-list${isScrollingOptions?" is-scrolling":""}`} aria-label={`${name} options`} tabIndex={0}>{enabled.map((option,index)=><motion.li className={selectedName===option.name?"selected-option":""} key={option.id||option.name} initial={prefersReducedMotion?false:{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={prefersReducedMotion?{duration:0}:{delay:Math.min(index*.014,.28),duration:.24}}><i aria-hidden="true">{String(index+1).padStart(2,"0")}</i><span className="wheel-option-name">{option.name}</span></motion.li>)}</ol></section></div>;
 }
 
 function Create() {
@@ -104,6 +107,7 @@ function Create() {
   const [duration,setDuration]=useState(5000);
   const [muted,setMuted]=useState(false);
   const [wheelOptions,setWheelOptions]=useState([]);
+  const [probabilityNotice,setProbabilityNotice]=useState("");
   const [currentWheelName,setCurrentWheelName]=useState("Race");
   const audioContextRef=React.useRef(null);
   const [liveProfile,setLiveProfile]=useState({
@@ -149,15 +153,86 @@ function Create() {
       if(wheelId==="weakness")next.weakness=result;
       if(wheelId==="chaosForce")next.chaosForce=result;
       if(wheelId==="apexForce")next.apexForce=result;
-      if(["elementType","devilEmotion","vampireType","werewolfType","dragonType"].includes(wheelId))next.subrace=result;
+      if(["elfType","elementType","devilEmotion","vampireType","werewolfType","dragonType"].includes(wheelId))next.subrace=result;
       if(["mageRank","ninjaRank","gladiatorType","weaverType","royalty","god","mount","armor"].includes(wheelId))next.archetypeSubtype=result;
       if(["holyPower","cursedPower","mutation","lichPower","stealthSkill","blessing","trick","primordial","champion"].includes(wheelId))next.specialAbilities=[...previous.specialAbilities.filter(value=>value!==result),result];
       return next;
     });
   }
-  async function begin(){setBusy(true);setMessage("");try{const created=await api("/sessions",{method:"POST",body:JSON.stringify(form)});setSession(created);setLiveProfile(previous=>({...previous,name:created.characterName,creatorName:created.creatorName||"None"}));const first=await api("/wheels/race");setCurrentWheelName(first.name||"Race");setWheelOptions(first.options||[])}catch(error){setMessage(error.message)}finally{setBusy(false)}}
-  async function spinOnce(){if(!session||busy||session.status==="completed")return;setWinnerName(null);setBusy(true);setMessage("");try{const response=await api(`/sessions/${session._id}/spin`,{method:"POST"});const result=response.result;if(!result){setSession(response.session);setWheelOptions([]);return}const options=result.wheelConfigurationSnapshot?.options||result.wheel?.options?.filter(option=>option.enabled!==false)||[];setWheelOptions(options);setCurrentWheelName(result.wheel?.name||"Wheel");const finalAngle=result.finalRotationAngle??0;setRotation(v=>v+4*360+(finalAngle-(v%360)));playTick();const spinDuration=prefersReducedMotion?1:duration;const tickCount=Math.max(4,Math.min(18,spinDuration/250));for(let i=0;i<tickCount;i++){await new Promise(r=>setTimeout(r,spinDuration/tickCount));playTick()}await new Promise(r=>setTimeout(r,Math.max(0,spinDuration-tickCount*(spinDuration/tickCount))));setSpin(result);setWinnerName(result.selected?.name||null);updateLiveProfile(result.next?.wheelId||result.wheel?.wheelId,result.selected?.name);setSession(response.session)}catch(error){setMessage(error.message)}finally{setBusy(false)}}
-  async function autoSpin(){if(!session||busy)return;setWinnerName(null);setBusy(true);setMessage("");try{const completed=await api(`/sessions/${session._id}/auto-spin`,{method:"POST"});setSession(completed);const last=completed.completedSpins.at(-1);if(last){setSpin({wheel:{name:last.name,wheelId:last.wheelId},selected:{name:last.result}});for(const spin of completed.completedSpins)updateLiveProfile(spin.wheelId,spin.result);const final=await api(`/wheels/${last.wheelId}`);if(final){setWheelOptions(final.options||[]);setCurrentWheelName(final.name||last.name)}setWinnerName(last.result)} }catch(error){setMessage(error.message)}finally{setBusy(false)}}
+  async function begin(){
+    setBusy(true);setMessage("");
+    try{
+      const created=await api("/sessions",{method:"POST",body:JSON.stringify(form)});
+      setSession(created);
+      setLiveProfile(previous=>({...previous,name:created.characterName,creatorName:created.creatorName||"None"}));
+      const preview=await api(`/sessions/${created._id}/next-wheel`);
+      if(!preview)throw new Error("No available wheel was found for this session");
+      setCurrentWheelName(preview.name);
+      setWheelOptions(preview.options||[]);
+      setProbabilityNotice(preview.racialInfluence?.message||"");
+    }catch(error){setMessage(error.message)}finally{setBusy(false)}
+  }
+  async function spinOnce(){
+    if(!session||busy||session.status==="completed")return;
+    setWinnerName(null);setBusy(true);setMessage("");
+    try{
+      const response=await api(`/sessions/${session._id}/spin`,{method:"POST"});
+      const result=response.result;
+      if(!result){setSession(response.session);setWheelOptions([]);setProbabilityNotice("");return}
+      const options=result.wheelConfigurationSnapshot?.options||result.wheel?.options?.filter(option=>option.enabled!==false)||[];
+      setWheelOptions(options);
+      setCurrentWheelName(result.wheel?.name||"Wheel");
+      setProbabilityNotice(result.racialInfluence?.message||"");
+      const finalAngle=result.finalRotationAngle??0;
+      setRotation(value=>value+4*360+(finalAngle-(value%360)));
+      const previewPromise=response.session.status==="completed"
+        ?Promise.resolve(null)
+        :api(`/sessions/${session._id}/next-wheel`);
+      playTick();
+      const spinDuration=prefersReducedMotion?1:duration;
+      const tickCount=Math.max(4,Math.min(18,spinDuration/250));
+      for(let index=0;index<tickCount;index++){
+        await new Promise(resolve=>setTimeout(resolve,spinDuration/tickCount));
+        playTick();
+      }
+      await new Promise(resolve=>setTimeout(resolve,Math.max(0,spinDuration-tickCount*(spinDuration/tickCount))));
+      setSpin(result);
+      setWinnerName(result.selected?.name||null);
+      updateLiveProfile(result.next?.wheelId||result.wheel?.wheelId,result.selected?.name);
+      setSession(response.session);
+      const preview=await previewPromise;
+      if(preview){
+        if(!prefersReducedMotion)await new Promise(resolve=>setTimeout(resolve,900));
+        setWheelOptions(preview.options||[]);
+        setCurrentWheelName(preview.name);
+        setProbabilityNotice(preview.racialInfluence?.message||"");
+        setWinnerName(null);
+      }
+    }catch(error){setMessage(error.message)}finally{setBusy(false)}
+  }
+  async function autoSpin(){
+    if(!session||busy)return;
+    setWinnerName(null);setBusy(true);setMessage("");
+    try{
+      const completed=await api(`/sessions/${session._id}/auto-spin`,{method:"POST"});
+      setSession(completed);
+      const last=completed.completedSpins.at(-1);
+      if(last){
+        setSpin({wheel:{name:last.name,wheelId:last.wheelId},selected:{name:last.result}});
+        for(const spin of completed.completedSpins)updateLiveProfile(spin.wheelId,spin.result);
+        if(last.probabilityDistribution){
+          setWheelOptions(last.probabilityDistribution);
+          setCurrentWheelName(last.name);
+          setProbabilityNotice(last.racialInfluence?.message||"");
+        }else{
+          const final=await api(`/wheels/${last.wheelId}`);
+          if(final){setWheelOptions(final.options||[]);setCurrentWheelName(final.name||last.name)}
+          setProbabilityNotice("");
+        }
+        setWinnerName(last.result);
+      }
+    }catch(error){setMessage(error.message)}finally{setBusy(false)}
+  }
   async function save(){if(!session||busy||saved)return;setBusy(true);setMessage("");try{const character=await api("/characters",{method:"POST",body:JSON.stringify({sessionId:session._id})});setSaved(true);navigate(`/character/${character._id}`)}catch(error){setMessage(error.message)}finally{setBusy(false)}}
   if(!session)return <div className="create-page"><motion.header className="generator-intro" initial={prefersReducedMotion?false:{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{duration:prefersReducedMotion?0:.35}}><span className="eyebrow">Character Genesis</span><h1>Define the soul</h1><p>Choose your generation settings, then let the wheels shape a new legend.</p></motion.header><form className="generator-setup" aria-labelledby="setup-heading" onSubmit={event=>{event.preventDefault();begin()}}><h2 id="setup-heading">Generation settings</h2><div className="form-grid">
     <label className="field">Character name<input value={form.characterName} placeholder="Leave blank for a fate-chosen name" onChange={e=>setForm({...form,characterName:e.target.value})}/></label>
@@ -179,7 +254,7 @@ function Create() {
   const completedIds=new Set(completed.map(item=>item.wheelId));
   const progress=Math.min(100,Math.round((completedIds.size/17)*100));
   return <div className="create-page"><motion.header className="generator-intro" initial={prefersReducedMotion?false:{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{duration:prefersReducedMotion?0:.35}}><span className="eyebrow">Character Genesis · {session.status==="completed"?"Complete":"In progress"}</span><h1>{session.status==="completed"?"Your legend is complete":"Forge your character"}</h1><p>Spin each wheel to reveal a new attribute. Your character takes shape as you go.</p></motion.header><div className="generator-layout"><div className="category-progress" role="list" aria-label="Progress by character category">{categoryGroups.map(([title,ids])=>{const done=ids.filter(id=>completedIds.has(id)).length;return <div className={`category-chip ${done===ids.length?"complete":done?"partial":""}`} role="listitem" aria-label={`${title}: ${done} of ${ids.length} generated`} key={title}><span>{title}</span><small>{done}/{ids.length}</small></div>})}</div><div className="generation-progress" role="progressbar" aria-label="Character generation progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={`${completedIds.size} of 17 spins completed`}><span style={{width:`${progress}%`}}/></div>
-  <div className="generator"><div className="wheel-card"><WheelVisual options={wheelOptions} rotation={rotation} name={currentWheelName||spin?.wheel?.name||"Race"} busy={busy} disabled={busy||session.status==="completed"} onSpin={spinOnce} selectedName={winnerName} animationDuration={duration}/></div>
+  <div className="generator"><div className="wheel-card"><WheelVisual options={wheelOptions} rotation={rotation} name={currentWheelName||spin?.wheel?.name||"Race"} busy={busy} disabled={busy||session.status==="completed"} onSpin={spinOnce} selectedName={winnerName} animationDuration={duration} probabilityNotice={probabilityNotice}/></div>
     <section className="spin-panel" aria-labelledby="spin-panel-heading"><div className={`spin-status${busy?" is-busy":session.status==="completed"?" is-complete":""}`} role="status" aria-live="polite" aria-atomic="true"><span className="status-dot" aria-hidden="true"/>{busy?"Currently spinning":session.status==="completed"?"All spins completed":"Ready to spin"} · Spin {completed.length+1}</div><h2 id="spin-panel-heading">{spin?.wheel?.name||"Awaiting fate"}</h2>
       {session.pendingWheels?.length>0&&<div className="pending-wheels"><strong>Up next</strong><ul aria-label="Upcoming wheels">{session.pendingWheels.slice(0,3).map(x=><li key={x.wheelId}>{x.wheelId}</li>)}</ul></div>}
       <motion.div className="result" key={spin?.selected?.name} initial={prefersReducedMotion?false:{opacity:0,y:12}} animate={{opacity:1,y:0}} transition={{duration:prefersReducedMotion?0:.3}} aria-live="polite" aria-atomic="true"><span className="eyebrow">Latest result</span><strong className="result-name">{spin?.selected?.name||"Spin the wheel"}</strong><small>{spin?.selected?.description||"Your next attribute will be revealed here."}</small></motion.div>

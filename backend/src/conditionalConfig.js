@@ -3,6 +3,7 @@ import { option } from "./wheelConfig.js";
 const simple = (wheelId, name, names, options = {}) => ({ wheelId, name, description: options.description || name, options: names.map(x => typeof x === "string" ? option(x, options.optionExtras || {}) : x), enabled: true, configuration: {} });
 
 export const conditionalWheels = [
+  simple("elfType","Elf Subtype",["High Elf","Shadow Elf","Wood Elf","Sea Elf"]),
   simple("elementType","Element Type",["Fire","Water","Earth","Wind","Lightning","Ice","Light","Darkness"]),
   simple("devilEmotion","Devil Emotion",["Despair","Jealousy","Fear","Hatred","Disgust"]),
   simple("vampireType","Vampire Type",["Bloodbound","Ancient","Shadowblood","Solarborn","Royalline"]),

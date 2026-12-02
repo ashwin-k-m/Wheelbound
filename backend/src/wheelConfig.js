@@ -6,7 +6,10 @@ export const primaryWheelIds = ["race", "alignment", "size", "strength", "speed"
 
 export const wheels = [
   { wheelId: "race", name: "Race", description: "Determine your character's origin.", options: [
-    ...["Human","Elf","Dwarf","Goblin","Orc","Giant","Titan","Dragon Slayer","Reptile","Birdkin","Merfolk","Dryad","Gnome","Gargoyle","Spirit","Android","Genie","Centaur","Nucleite","Fey","Demon","Angel","Chimera","Undead","Beastfolk","Golem","Hive Mind","Symbiotic Being"].map(name => option(name,{rarity:"Uncommon"})),
+    ...["Human","Elf","Dwarf","Goblin","Orc","Giant","Titan","Dragon Slayer","Reptile","Birdkin","Merfolk","Dryad","Gnome","Gargoyle","Spirit","Android","Genie","Centaur","Nucleite","Fey","Demon","Angel","Chimera","Undead","Beastfolk","Golem","Hive Mind","Symbiotic Being"].map(name => option(name,{
+      rarity:"Uncommon",
+      ...(name === "Elf" ? { triggers:[{wheelId:"elfType",count:1,required:true}] } : {})
+    })),
     option("Dragonborn",{rarity:"Rare",triggers:[{wheelId:"dragonType",count:1,required:true}]}),
     option("Elemental",{rarity:"Rare",triggers:[{wheelId:"elementType",count:1,required:true}]}),
     option("Devil",{rarity:"Epic",triggers:[{wheelId:"devilEmotion",count:1,required:true}]}),
