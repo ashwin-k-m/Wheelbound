@@ -1,0 +1,35 @@
+import { option } from "./wheelConfig.js";
+
+const simple = (wheelId, name, names, options = {}) => ({ wheelId, name, description: options.description || name, options: names.map(x => typeof x === "string" ? option(x, options.optionExtras || {}) : x), enabled: true, configuration: {} });
+
+export const conditionalWheels = [
+  simple("elementType","Element Type",["Fire","Water","Earth","Wind","Lightning","Ice","Light","Darkness"]),
+  simple("devilEmotion","Devil Emotion",["Despair","Jealousy","Fear","Hatred","Disgust"]),
+  simple("vampireType","Vampire Type",["Bloodbound","Ancient","Shadowblood","Solarborn","Royalline"]),
+  simple("werewolfType","Werewolf Variant",["Lunar","Feral","Alpha","Eldritch","Primal"]),
+  simple("dragonType","Dragon Type",["Flame","Storm","Frost","Void","Celestial","Ancient"]),
+  simple("preyRace","Prey Race",["Human","Elf","Dwarf","Orc","Giant","Dragonborn","Vampire","Werewolf","Beastfolk"]),
+  simple("archeologistReward","Archeologist Reward",["Bone weapon","Ancient Artifact","Legendary Relic","Mythical Relic","Ancient Weapon","Special Power Artifact"]),
+  simple("potion","Potion",["Elixir of Muscle","Elixir of Haste","Elixir of Persistence","Elixir of Smarts","Elixir of Combat","Elixir of Healing","Elixir of Control","Elixir of Balance","Health Potion","Mana Potion","Stamina Potion","Focus Potion","Hemotoxic Poison","Neurotoxic Poison","Necrotic Poison","Bonehex Poison","Purgatory Poison"]),
+  simple("mount","Mount",["Giant Snail","Pig","Capybara","Horse","Mammoth","Serpent","Drake","Cosmic Crab"]),
+  simple("god","God",["God of Gods","Mischief","Blacksmiths","Festivity","Wisdom","War","Love","Justice","Nature","Sea","Dead","Light","Fortune","Thunder","Music","Dreams","Hunt","Darkness","Peace","Earth","Sun"]),
+  simple("armor","Armor",["Darwinite Armor","Heavy Plate","Gambler's Coat","Latex Suit","Dragon's Scale Mail","Plasma Augment","Void's Fortress"]),
+  simple("pirateRole","Captain or Crewmate",["Captain","Crewmate"]),
+  simple("crewInfamy","Crew Infamy",["Harmless","Criminal Record","Planetary Infamy","Solar Scoundrel","Galactic Terror"]),
+  simple("mageRank","Mage Rank",["Apprentice","Sorcerer","Archmage","Lich"]),
+  simple("lichPower","Lich Power",["Regeneration","Reality Warping","Void Manipulation","Mind Control","Darkness Manipulation","Necromancy","Life Drain","Time Alteration","Curse Casting","Power Negation"]),
+  simple("ninjaRank","Ninja Rank",["Clumsy","Rookie","Quiet","Silent","Master","Shadow"]),
+  simple("stealthSkill","Stealth Skill",["Shadow Clone","Shadow Step","Ghost Echo","Fake Death","Silent Takedown","Smoke Bomb","Pickpocket","Zen State","Unseeable","Anatomical Precision","Decoy Dummy","True Sight"]),
+  simple("gladiatorType","Gladiator Type",["Feral","Berserker","Pactmaker","Monster","Relic Keeper","Hybrid"]),
+  simple("mutation","Mutation",["Quantum Being","Spectral Phase","Electromagnetic Pulse","Geode Growth","Featherflight","Hydro Affinity","Mycoform Structure","Gravity Wells","Toxin Synthesis","Kinetic Absorption","Temporal Shell","Void Essence","Warp Flesh","Ether Scream","Solar Sail","Mimic Matter","Boulder Skin","Glacial Veins","Vapor Form","Petal Bloom","Runic Flesh","Sandwhirl Form","Bramble Bind","Obsidian Shard","Luminous Form","Iron Skin","Coral Crest","Magma Mantle","Quicksilver Blood","Titanium Flesh","Amorphous Form","Plasma Core"]),
+  simple("weaverType","Weaver",["Weaver of Blades","Weaver of Mind","Weaver of Body","Weaver of Relics","Chaos Weaver"]),
+  simple("holyPower","Holy Power",["Healing Touch","Divine Shielding","Incomprehensible Knowledge","Celestial Arrows","Sacred Fire","Divine Perfection","Blessed Maelstrom","Light Manipulation","Confession","Resurrection","Chrono Grace","Voice of Command","The Celestial Hand","Belief Absolution","Divine Manipulation","Blessing Manipulation","Miracle Creation"]),
+  simple("blessing","Blessing",["Radiant Fortune","Second Chance","Guardian Spirit","Silver Tongue","Hero's Resolve","Fated Escape"]),
+  simple("cursedPower","Cursed Power",["Demonic Regeneration","Shadow Grasp","Hellfire","Abyssal Chains","Demonic Shade","Necrotic Wave","Inferno's Travel","Darkness Manipulation","Convulsion Induction","Tarnished Imposition","Plague Unleashing","Imagination Corruption","Power Negation","Demonic Possession","Cursed Manipulation","Mortality Manipulation","Catastrophe Creation","Reality Corruption"]),
+  simple("royalty","Royalty",["Princess","Prince","Queen","King"]),
+  simple("belief","Belief",["Existentialism","Absurdism","Nihilism","Natural Pantheism","Daoism","Determininism","Platonism","Hedonism","Subjectivism","Stoicism","Chaoism"]),
+  simple("corruption","Corruption",["Void-Touched","Soulbound","Warped","Malformed","Unstable","Ascendant"]),
+  simple("primordial","Primordial",["Time","Void","Eternity","Order","Life","Death","Fate"]),
+  simple("champion","Champion",["Ethan","Musam","Boodro"]),
+  simple("trick","Wheel of Tricks",["-1 to all stats","-2 to all stats","-3 to all stats","Steal opponent's weapon","Invert opponent's stats","Absorb opponent's power","Steal weapon and powers","Swap stats with opponent"]),
+];
