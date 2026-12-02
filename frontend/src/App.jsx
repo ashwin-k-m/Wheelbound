@@ -211,15 +211,9 @@ function Collection() {
     return()=>{active=false};
   },[]);
   const visible=characters
-    .filter(x=>(!query||x.name.toLowerCase().includes(query.toLowerCase()))&&(!race||x.profile?.race===race)&&(!rarity||x.rarity===rarity))
-    .sort((a,b)=>{
-      if(sort==="power") return (b.powerScore||0)-(a.powerScore||0);
-      if(sort==="oldest") return new Date(a.createdAt)-new Date(b.createdAt);
-      if(sort==="name") return a.name.localeCompare(b.name);
-      return new Date(b.createdAt)-new Date(a.createdAt);
-    });
+    .filter(x=>(!query||x.name.toLowerCase().includes(query.toLowerCase()))&&(!race||x.profile?.race===race)&&(!rarity||x.rarity===rarity));
   async function duplicate(character){const copy=await api(`/characters/${character._id}/duplicate`,{method:"POST"});setCharacters(items=>[copy,...items])}
-  async function exportCharacter(character){const blob=new Blob([JSON.stringify(character,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=`${character.name.replace(/[^a-z0-9]+/gi,"-").toLowerCase()}-${character.uniqueCardId||"character"}.json`;link.click();URL.revokeObjectURL(url)}
+  function exportCharacter(character){const blob=new Blob([JSON.stringify(character,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=`${character.name.replace(/[^a-z0-9]+/gi,"-").toLowerCase()}-${character.uniqueCardId||"character"}.json`;link.click();URL.revokeObjectURL(url)}
   async function downloadCard(character){
     const canvas=document.createElement("canvas");canvas.width=900;canvas.height=520;
     const ctx=canvas.getContext("2d");const gradient=ctx.createLinearGradient(0,0,900,520);gradient.addColorStop(0,"#17141d");gradient.addColorStop(1,"#38264a");ctx.fillStyle=gradient;ctx.fillRect(0,0,900,520);
