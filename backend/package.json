@@ -11,7 +11,6 @@
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
     "mongoose": "^8.18.1",
-    "morgan": "^1.10.1",
-    "wheelbound": "file:.."
+    "morgan": "^1.10.1"
   }
 }

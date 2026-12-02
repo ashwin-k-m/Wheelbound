@@ -6,7 +6,7 @@ import mongoose from "mongoose";
 import { Character, GenerationSession, Wheel } from "./models.js";
 import { wheels } from "./wheelConfig.js";
 import { conditionalWheels } from "./conditionalConfig.js";
-import { performSpin, getNextWheel } from "./spinEngine.js";
+import { performSpin } from "./spinEngine.js";
 import { calculateRarity, calculatePower } from "./scoring.js";
 import crypto from "node:crypto";
 
